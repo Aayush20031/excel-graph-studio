@@ -190,8 +190,15 @@
             <span class="text-[10px] text-slate-400 font-medium">1-Click Setup</span>
           </div>
           <div class="grid grid-cols-2 gap-1.5">
-            <button type="button" onclick="applyPreset('daily_machine')" class="flex items-center gap-1.5 p-2 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/80 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 transition text-left" title="Dates along bottom, stacked by Machine with timeline zoom">
+            <button type="button" onclick="applyPreset('daily_total')" class="flex items-center gap-1.5 p-2 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/80 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 transition text-left" title="Daily total rejections (clean single series)">
               <span class="text-base">📅</span>
+              <div class="leading-tight">
+                <div class="text-[11px] font-bold">Daily Totals</div>
+                <div class="text-[9px] text-slate-500 dark:text-slate-400">Total rejections per day</div>
+              </div>
+            </button>
+            <button type="button" onclick="applyPreset('daily_machine')" class="flex items-center gap-1.5 p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-indigo-400 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 transition text-left" title="Daily rejections stacked by machine">
+              <span class="text-base">🏭</span>
               <div class="leading-tight">
                 <div class="text-[11px] font-bold">Daily by Machine</div>
                 <div class="text-[9px] text-slate-500 dark:text-slate-400">Date × Machine (Stacked)</div>
@@ -209,13 +216,6 @@
               <div class="leading-tight">
                 <div class="text-[11px] font-bold">80/20 Pareto</div>
                 <div class="text-[9px] text-slate-500 dark:text-slate-400">Top defect root causes</div>
-              </div>
-            </button>
-            <button type="button" onclick="applyPreset('heatmap_matrix')" class="flex items-center gap-1.5 p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-indigo-400 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 transition text-left" title="2D Calendar Grid of Machine Rejections">
-              <span class="text-base">🗺️</span>
-              <div class="leading-tight">
-                <div class="text-[11px] font-bold">Heatmap Matrix</div>
-                <div class="text-[9px] text-slate-500 dark:text-slate-400">Date vs Machine intensity</div>
               </div>
             </button>
           </div>

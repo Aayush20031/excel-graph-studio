@@ -888,12 +888,11 @@ function syncDateFilterUI() {
 
 function autoConfigureChartDefaults() {
   const dateCol = state.columns.find(c => /date/i.test(c));
-  const machineCol = state.columns.find(c => /m\/c|machine/i.test(c));
   const numericCols = state.columns.filter(c => state.columnTypes[c] === 'numeric');
   const qtyCol = numericCols.find(c => /reject|rej|qty|quantity/i.test(c)) || numericCols[0];
 
-  if (dateCol && (machineCol || state.columns.length > 2) && qtyCol) {
-    applyPreset('daily_machine');
+  if (dateCol && qtyCol) {
+    applyPreset('daily_total'); // Default to clean Image 1 view
   } else {
     applyPreset('operator_ranking');
   }
@@ -908,15 +907,26 @@ function applyPreset(presetKey) {
   const defectCol = state.columns.find(c => /defect|reason|remarks|part/i.test(c)) || state.columns[0];
 
   switch (presetKey) {
-    case 'daily_machine':
-      // Option 1: Dates along bottom, Rejected Qty on Y, Group by M/C Name, Stacked Bar
+    case 'daily_total':
+      // Image 1: Clean daily total rejections (Single Series, no clutter!)
       state.chartConfig.xCol = dateCol;
       state.chartConfig.yCols = [qtyCol];
-      state.chartConfig.groupCol = machineCol;
+      state.chartConfig.groupCol = ""; // (None - Single Series)
       state.chartConfig.chartType = 'stacked-bar';
       state.chartConfig.topLimit = 0; // Show all dates
       state.chartConfig.sortOrder = 'none'; // Chronological
       state.chartConfig.zoom = true; // Timeline zoom slider
+      break;
+
+    case 'daily_machine':
+      // Multi-machine stacked breakdown
+      state.chartConfig.xCol = dateCol;
+      state.chartConfig.yCols = [qtyCol];
+      state.chartConfig.groupCol = machineCol;
+      state.chartConfig.chartType = 'stacked-bar';
+      state.chartConfig.topLimit = 0;
+      state.chartConfig.sortOrder = 'none';
+      state.chartConfig.zoom = true;
       break;
 
     case 'operator_ranking':
@@ -1574,13 +1584,15 @@ function buildEChartOption(config, aggregated) {
       option.series = seriesList.map(s => ({
         name: s.name,
         type: 'bar',
-        stack: 'total',
+        stack: seriesList.length > 1 ? 'total' : undefined,
         data: s.data,
         barMaxWidth: 45,
+        itemStyle: { borderRadius: seriesList.length > 1 ? [0, 0, 0, 0] : [6, 6, 0, 0] },
         label: {
           show: dataLabels,
-          position: 'inside',
-          color: '#ffffff',
+          position: seriesList.length > 1 ? 'inside' : 'top',
+          formatter: (params) => (params.value > 0 ? params.value : ''),
+          color: seriesList.length > 1 ? '#ffffff' : textColor,
           fontSize: 10
         }
       }));
