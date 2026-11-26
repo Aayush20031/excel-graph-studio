@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ExcelGraph Studio — Rejection Analysis &amp; Visual Analytics</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- SheetJS (xlsx parser) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- Apache ECharts for rich charts -->
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Canvas Confetti for celebratory visual feedback -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="h-full bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans transition-colors duration-200">
+
+  <!-- Top Navigation Bar -->
+  <header class="no-print bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800 z-30 sticky top-0 px-4 lg:px-6 py-2.5 flex items-center justify-between shadow-sm">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-purple-600 flex items-center justify-center text-white shadow-md shadow-indigo-500/20">
+        <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="font-bold text-lg leading-tight tracking-tight bg-gradient-to-r from-indigo-600 to-purple-600 dark:from-indigo-400 dark:to-purple-400 bg-clip-text text-transparent">ExcelGraph Studio</h1>
+          <span class="text-xs px-2 py-0.5 rounded-full font-medium bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">Inconsistent Data Engine</span>
+        </div>
+        <p class="text-xs text-slate-500 dark:text-slate-400">Intelligent normalization, auto-header detection, &amp; defect analytics</p>
+      </div>
+    </div>
+
+    <!-- Center Navigation Tabs -->
+    <nav class="hidden md:flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/60">
+      <button id="tab-studio" onclick="switchTab('studio')" class="tab-btn flex items-center gap-2 px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-white dark:bg-slate-700 shadow-sm text-indigo-600 dark:text-indigo-300">
+        <i data-lucide="sliders" class="w-3.5 h-3.5"></i> Chart Studio
+      </button>
+      <button id="tab-table" onclick="switchTab('table')" class="tab-btn flex items-center gap-2 px-3.5 py-1.5 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200">
+        <i data-lucide="table-2" class="w-3.5 h-3.5"></i> Normalized Data <span id="clean-badge" class="ml-0.5 text-[10px] bg-emerald-500 text-white rounded-full px-1.5 py-0.2">Clean</span>
+      </button>
+      <button id="tab-dashboard" onclick="switchTab('dashboard')" class="tab-btn flex items-center gap-2 px-3.5 py-1.5 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200">
+        <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i> Dashboard Grid <span id="dash-badge" class="ml-0.5 text-[10px] bg-indigo-500 text-white rounded-full px-1.5 py-0.2">0</span>
+      </button>
+      <button id="tab-insights" onclick="switchTab('insights')" class="tab-btn flex items-center gap-2 px-3.5 py-1.5 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200">
+        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-500"></i> Smart Insights
+      </button>
+    </nav>
+
+    <!-- Right Controls -->
+    <div class="flex items-center gap-2.5">
+      <!-- Sample Datasets Dropdown -->
+      <div class="relative">
+        <button id="sample-menu-btn" onclick="toggleSampleMenu()" class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/60 shadow-sm">
+          <i data-lucide="folder-open" class="w-3.5 h-3.5 text-indigo-500"></i>
+          <span>Rejection Datasets</span>
+          <i data-lucide="chevron-down" class="w-3 h-3 text-slate-400"></i>
+        </button>
+        <div id="sample-menu" class="hidden absolute right-0 mt-2 w-80 rounded-xl shadow-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 py-1.5 z-50 animate-fade-in text-xs max-h-[80vh] overflow-y-auto">
+          <div class="px-3 py-1 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Your 4 Rejection Files</div>
+          
+          <button onclick="loadSampleData('rejection_unified_all')" class="w-full text-left px-3 py-2 bg-indigo-50/70 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 flex flex-col border-b border-indigo-100 dark:border-indigo-900/50">
+            <span class="font-bold text-indigo-700 dark:text-indigo-300 flex items-center gap-1">
+              🌟 All 4 Files Unified &amp; Consolidated
+            </span>
+            <span class="text-[11px] text-indigo-600/80 dark:text-indigo-400/80">436 Cleaned records across all depts</span>
+          </button>
+
+          <button onclick="loadSampleData('rejection_threading')" class="w-full text-left px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-700/70 flex flex-col">
+            <span class="font-semibold text-slate-800 dark:text-slate-200">🔩 File 1: Threading Inprocess</span>
+            <span class="text-[11px] text-slate-500 dark:text-slate-400">Solves missing date fill-down &amp; totals</span>
+          </button>
+          
+          <button onclick="loadSampleData('rejection_machining')" class="w-full text-left px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-700/70 flex flex-col">
+            <span class="font-semibold text-slate-800 dark:text-slate-200">⚙️ File 2: Machining Inprocess</span>
+            <span class="text-[11px] text-slate-500 dark:text-slate-400">Solves title row &amp; 1000s of trailing commas</span>
+          </button>
+          
+          <button onclick="loadSampleData('rejection_forging')" class="w-full text-left px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-700/70 flex flex-col">
+            <span class="font-semibold text-slate-800 dark:text-slate-200">🔨 File 3: Cold Forging Log</span>
+            <span class="text-[11px] text-slate-500 dark:text-slate-400">Solves machine aliases, remarks &amp; totals</span>
+          </button>
+          
+          <button onclick="loadSampleData('rejection_inspection_matrix')" class="w-full text-left px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-700/70 flex flex-col border-b border-slate-100 dark:border-slate-700">
+            <span class="font-semibold text-slate-800 dark:text-slate-200">🔍 File 4: Final Inspection (Defect Matrix)</span>
+            <span class="text-[11px] text-slate-500 dark:text-slate-400">Multi-column defects, titles &amp; dot dates</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Upload Button -->
+      <label class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm cursor-pointer transition">
+        <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+        <span>Upload Any Excel / CSV</span>
+        <input type="file" id="file-input" accept=".xlsx, .xls, .csv" multiple class="hidden">
+      </label>
+
+      <!-- Dark Mode Toggle -->
+      <button onclick="toggleDarkMode()" title="Toggle Theme" class="p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/60 shadow-sm">
+        <i data-lucide="moon" class="w-4 h-4 hidden dark:block"></i>
+        <i data-lucide="sun" class="w-4 h-4 block dark:hidden"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Sheet & Data Status Bar + Smart Ingestion Diagnostics -->
+  <div class="no-print bg-slate-100/90 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 px-4 lg:px-6 py-2 flex flex-wrap items-center justify-between gap-3 text-xs">
+    
+    <div class="flex items-center flex-wrap gap-3">
+      <div class="flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-300">
+        <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600"></i>
+        <span id="current-filename">Consolidated Rejection Log (All 4 Files)</span>
+      </div>
+      
+      <div class="flex items-center gap-1 text-slate-500 dark:text-slate-400">
+        <span id="stat-row-count" class="font-semibold text-slate-700 dark:text-slate-300">0</span> clean records ·
+        <span id="stat-col-count" class="font-semibold text-slate-700 dark:text-slate-300">0</span> columns
+      </div>
+
+      <!-- Auto Header Quality & Override Pill -->
+      <div id="header-quality-badge" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 font-medium">
+        <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+        <span id="header-detected-label">Cleaned &amp; Normalized</span>
+      </div>
+
+      <!-- Header Row Override Dropdown -->
+      <div class="flex items-center gap-1 text-slate-600 dark:text-slate-300">
+        <span class="text-[11px] text-slate-400">Header Row:</span>
+        <select id="select-header-row" onchange="onManualHeaderRowChange()" class="text-[11px] rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-0.5 text-slate-800 dark:text-slate-200 shadow-sm focus:ring-1 focus:ring-indigo-500">
+          <option value="0">Row 1 (Auto)</option>
+        </select>
+      </div>
+
+      <!-- Smart Features Toggle (Unpivot / Forward Fill) -->
+      <div class="flex items-center gap-2 pl-2 border-l border-slate-300 dark:border-slate-700">
+        <label class="flex items-center gap-1 cursor-pointer text-[11px] text-slate-600 dark:text-slate-400" title="Fill blank date cells with preceding date value">
+          <input type="checkbox" id="check-forward-fill" onchange="reparseCurrentDataset()" checked class="rounded text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5">
+          <span>Date Fill-Down</span>
+        </label>
+        <button id="btn-unpivot-matrix" onclick="toggleUnpivotMatrix()" class="hidden px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-[10px] font-semibold border border-amber-300 dark:border-amber-700 hover:bg-amber-200">
+          ⚡ Unpivot Defect Matrix
+        </button>
+      </div>
+    </div>
+
+    <!-- Sheet Tabs if multiple sheets -->
+    <div id="sheets-container" class="flex items-center gap-1 overflow-x-auto">
+      <!-- Dynamically filled with sheet pills -->
+    </div>
+  </div>
+
+  <!-- Main Work Area -->
+  <main class="flex-1 overflow-hidden flex flex-col">
+
+    <!-- TAB 1: CHART STUDIO -->
+    <div id="view-studio" class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+      
+      <!-- Studio Sidebar: Configuration Panel -->
+      <aside class="w-full lg:w-[390px] xl:w-[420px] bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col overflow-y-auto p-4 gap-5 no-print shadow-sm">
+        
+        <!-- SECTION 1: Chart Type Selection -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <label class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+              <i data-lucide="pie-chart" class="w-3.5 h-3.5 text-indigo-500"></i> Chart Type
+            </label>
+            <span id="active-chart-badge" class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 px-2 py-0.5 rounded">Horizontal Bar</span>
+          </div>
+
+          <!-- Chart Type Grid -->
+          <div class="grid grid-cols-4 gap-1.5" id="chart-type-picker">
+            <button onclick="setChartType('pareto')" class="chart-type-btn active flex flex-col items-center justify-center p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-indigo-400 text-center" title="Pareto Chart (80/20 Defect Analysis)">
+              <i data-lucide="bar-chart" class="w-5 h-5 mb-1 text-amber-500"></i>
+              <span class="text-[10px] font-medium leading-none">Pareto</span>
+            </button>
+            <button onclick="setChartType('hbar')" class="chart-type-btn flex flex-col items-center justify-center p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-indigo-400 text-center" title="Horizontal Bar (Top Rejections / Defects)">
+              <i data-lucide="align-left" class="w-5 h-5 mb-1"></i>
+              <span class="text-[10px] font-medium leading-none">H-Bar</span>
+            </button>
+            <button onclick="setChartType('bar')" class="chart-type-btn flex flex-col items-center justify-center p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-indigo-400 text-center" title="Vertical Bar / Column">
+              <i data-lucide="bar-chart-2" class="w-5 h-5 mb-1"></i>
+              <span class="text-[10px] font-medium leading-none">Bar</span>
+            </button>
+            <button onclick="setChartType('stacked-bar')" class="chart-type-btn flex flex-col items-center justify-center p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-indigo-400 text-center" title="Stacked Bar (Defects per Machine / Operator)">
+              <i data-lucide="layers" class="w-5 h-5 mb-1"></i>
+              <span class="text-[10px] font-medium leading-none">Stacked</span>
+            </button>
+
+            <button onclick="setChartType('line')" class="chart-type-btn flex flex-col items-center justify-center p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-indigo-400 text-center" title="Line & Trend over Time">
+              <i data-lucide="line-chart" class="w-5 h-5 mb-1"></i>
+              <span class="text-[10px] font-medium leading-none">Line</span>
+            </button>
+            <button onclick="setChartType('area')" class="chart-type-btn flex flex-col items-center justify-center p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-indigo-400 text-center" title="Area Rejection Trend">
+              <i data-lucide="area-chart" class="w-5 h-5 mb-1"></i>
+              <span class="text-[10px] font-medium leading-none">Area</span>
+            </button>
+            <button onclick="setChartType('donut')" class="chart-type-btn flex flex-col items-center justify-center p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-indigo-400 text-center" title="Donut Proportion of Defects">
+              <i data-lucide="circle-dot" class="w-5 h-5 mb-1"></i>
+              <span class="text-[10px] font-medium leading-none">Donut</span>
+            </button>
+            <button onclick="setChartType('rose')" class="chart-type-btn flex flex-col items-center justify-center p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-indigo-400 text-center" title="Nightingale Rose Chart">
+              <i data-lucide="sun-medium" class="w-5 h-5 mb-1"></i>
+              <span class="text-[10px] font-medium leading-none">Rose</span>
+            </button>
+
+            <button onclick="setChartType('scatter')" class="chart-type-btn flex flex-col items-center justify-center p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-indigo-400 text-center" title="Scatter & Distribution">
+              <i data-lucide="scatter-chart" class="w-5 h-5 mb-1"></i>
+              <span class="text-[10px] font-medium leading-none">Scatter</span>
+            </button>
+            <button onclick="setChartType('radar')" class="chart-type-btn flex flex-col items-center justify-center p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-indigo-400 text-center" title="Radar Profile across Operators / Machines">
+              <i data-lucide="radar" class="w-5 h-5 mb-1"></i>
+              <span class="text-[10px] font-medium leading-none">Radar</span>
+            </button>
+            <button onclick="setChartType('funnel')" class="chart-type-btn flex flex-col items-center justify-center p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-indigo-400 text-center" title="Defect Severity Hierarchy">
+              <i data-lucide="filter" class="w-5 h-5 mb-1"></i>
+              <span class="text-[10px] font-medium leading-none">Funnel</span>
+            </button>
+            <button onclick="setChartType('gauge')" class="chart-type-btn flex flex-col items-center justify-center p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-indigo-400 text-center" title="Rejection Rate KPI Speedometer">
+              <i data-lucide="gauge" class="w-5 h-5 mb-1"></i>
+              <span class="text-[10px] font-medium leading-none">Gauge</span>
+            </button>
+
+            <button onclick="setChartType('heatmap')" class="chart-type-btn flex flex-col items-center justify-center p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-indigo-400 text-center" title="Machine vs Defect Heatmap">
+              <i data-lucide="grid" class="w-5 h-5 mb-1"></i>
+              <span class="text-[10px] font-medium leading-none">Heatmap</span>
+            </button>
+          </div>
+        </div>
+
+        <hr class="border-slate-200 dark:border-slate-800">
+
+        <!-- SECTION 2: Dimensions & Metrics Mapping -->
+        <div class="space-y-3.5">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+              <i data-lucide="git-commit" class="w-3.5 h-3.5 text-indigo-500"></i> Dimensions &amp; Metrics
+            </label>
+            <button type="button" onclick="swapXYAxes()" class="flex items-center gap-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 px-2 py-0.5 rounded transition" title="Swap X and Y axes">
+              <i data-lucide="arrow-left-right" class="w-3 h-3"></i> ↔ Swap X &amp; Y
+            </button>
+          </div>
+
+          <!-- X-Axis / Dimension Column -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">X-Axis (Category / Dimension)</label>
+            <div class="relative">
+              <select id="select-x-col" onchange="onXColChange()" class="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-800 dark:text-slate-100 shadow-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                <!-- Dynamically populated -->
+              </select>
+            </div>
+          </div>
+
+          <!-- Y-Axis / Metric Column(s) -->
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="text-xs font-semibold text-slate-700 dark:text-slate-300">Y-Axis (Metrics / Any Column)</label>
+              <div class="flex items-center gap-1.5 text-[10px]">
+                <button type="button" onclick="selectAllYMetrics(true)" class="text-indigo-600 dark:text-indigo-400 hover:underline font-semibold">Select All</button>
+                <span class="text-slate-300 dark:text-slate-600">|</span>
+                <button type="button" onclick="selectAllYMetrics(false)" class="text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 hover:underline">Clear All</button>
+              </div>
+            </div>
+            <!-- Multi-metric checkbox container -->
+            <div id="y-metrics-container" class="max-h-36 overflow-y-auto p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 space-y-1.5">
+              <!-- Dynamically populated with metric checkboxes -->
+            </div>
+          </div>
+
+          <!-- Group By / Color Series (Optional) -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Group By / Sub-Category (Optional)</label>
+            <select id="select-group-col" onchange="updateChart()" class="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-800 dark:text-slate-100 shadow-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+              <option value="">(None - Single Series)</option>
+              <!-- Dynamically populated -->
+            </select>
+          </div>
+
+          <!-- Aggregation Function -->
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Aggregation</label>
+              <select id="select-aggregation" onchange="updateChart()" class="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-2 text-slate-800 dark:text-slate-100 shadow-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none font-medium">
+                <option value="SUM" selected>SUM (Total Rejections)</option>
+                <option value="AVG">AVERAGE</option>
+                <option value="COUNT">COUNT (Occurrences)</option>
+                <option value="MAX">MAXIMUM</option>
+                <option value="MIN">MINIMUM</option>
+                <option value="NONE">RAW (No Aggregation)</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Top / Limit</label>
+              <select id="select-top-limit" onchange="updateChart()" class="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-2 text-slate-800 dark:text-slate-100 shadow-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                <option value="0">All Items</option>
+                <option value="5">Top 5</option>
+                <option value="10" selected>Top 10</option>
+                <option value="15">Top 15</option>
+                <option value="25">Top 25</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Sort Order -->
+          <div class="flex items-center gap-2">
+            <span class="text-xs text-slate-500 dark:text-slate-400">Sort By Value:</span>
+            <div class="flex rounded-lg border border-slate-300 dark:border-slate-700 overflow-hidden text-xs">
+              <button onclick="setSortOrder('desc')" id="sort-desc" class="px-2.5 py-1 bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 font-semibold border-r border-slate-200 dark:border-slate-700">Desc ↓</button>
+              <button onclick="setSortOrder('asc')" id="sort-asc" class="px-2.5 py-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 border-r border-slate-200 dark:border-slate-700">Asc ↑</button>
+              <button onclick="setSortOrder('none')" id="sort-none" class="px-2.5 py-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400">Original</button>
+            </div>
+          </div>
+        </div>
+
+        <hr class="border-slate-200 dark:border-slate-800">
+
+        <!-- SECTION 3: Customization & Appearance -->
+        <div class="space-y-3">
+          <label class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+            <i data-lucide="palette" class="w-3.5 h-3.5 text-indigo-500"></i> Style &amp; Theme
+          </label>
+
+          <!-- Chart Title Input -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Chart Title</label>
+            <input type="text" id="input-chart-title" oninput="updateChart()" placeholder="e.g. Rejections by Reason" class="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-800 dark:text-slate-100 shadow-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+          </div>
+
+          <!-- Color Palette Picker -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Color Palette</label>
+            <select id="select-color-palette" onchange="updateChart()" class="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-800 dark:text-slate-100 shadow-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none font-medium">
+              <option value="modern">🎨 Modern Tech (Indigo, Purple, Cyan, Emerald)</option>
+              <option value="sunset">🌅 Sunset Flame (Amber, Crimson, Violet, Pink)</option>
+              <option value="emerald">🌲 Emerald Eco (Teal, Mint, Forest, Gold)</option>
+              <option value="cyberpunk">⚡ Cyberpunk Neon (Hot Pink, Neon Cyan, Yellow, Lime)</option>
+              <option value="ocean">🌊 Deep Ocean (Navy, Azure, Sky, Aquamarine)</option>
+              <option value="pastel">🍬 Soft Pastel (Lavender, Peach, Butter, Sage)</option>
+            </select>
+          </div>
+
+          <!-- Option Toggles -->
+          <div class="grid grid-cols-2 gap-2 text-xs pt-1">
+            <label class="flex items-center gap-2 cursor-pointer text-slate-700 dark:text-slate-300">
+              <input type="checkbox" id="check-data-labels" onchange="updateChart()" checked class="rounded text-indigo-600 focus:ring-indigo-500">
+              <span>Show Data Labels</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer text-slate-700 dark:text-slate-300">
+              <input type="checkbox" id="check-legend" onchange="updateChart()" checked class="rounded text-indigo-600 focus:ring-indigo-500">
+              <span>Show Legend</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer text-slate-700 dark:text-slate-300">
+              <input type="checkbox" id="check-smooth" onchange="updateChart()" checked class="rounded text-indigo-600 focus:ring-indigo-500">
+              <span>Smooth Curves</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer text-slate-700 dark:text-slate-300">
+              <input type="checkbox" id="check-zoom" onchange="updateChart()" class="rounded text-indigo-600 focus:ring-indigo-500">
+              <span>Zoom / Pan Bar</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Action: Pin to Dashboard & Reset -->
+        <div class="pt-2 flex flex-col gap-2">
+          <button onclick="pinChartToDashboard()" class="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-semibold text-xs shadow-md shadow-indigo-500/20 active:scale-[0.99] transition">
+            <i data-lucide="pin" class="w-4 h-4"></i>
+            <span>Pin Chart to Dashboard</span>
+          </button>
+        </div>
+
+      </aside>
+
+      <!-- Studio Main Content: Live Chart Display Canvas -->
+      <section class="flex-1 flex flex-col overflow-y-auto p-4 lg:p-6 bg-slate-50 dark:bg-slate-950">
+        
+        <!-- Live Chart Box Container -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 lg:p-6 flex flex-col flex-1 relative">
+          
+          <!-- Chart Header Toolbar -->
+          <div class="no-print flex flex-wrap items-center justify-between pb-4 mb-2 border-b border-slate-100 dark:border-slate-800 gap-3">
+            <div>
+              <h2 id="display-chart-title" class="text-base font-bold text-slate-800 dark:text-slate-100">Live Chart View</h2>
+              <p id="display-chart-desc" class="text-xs text-slate-500 dark:text-slate-400">Interactive preview powered by ECharts</p>
+              <div id="date-axis-hint" class="hidden mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-indigo-50 dark:bg-indigo-950/70 border border-indigo-200 dark:border-indigo-800 text-[11px] text-indigo-700 dark:text-indigo-300">
+                <i data-lucide="info" class="w-3.5 h-3.5 text-indigo-500 shrink-0"></i>
+                <span>To display calendar dates on the axis, click <button type="button" onclick="swapXYAxes()" class="font-bold underline hover:text-indigo-900 dark:hover:text-white">↔ Swap X &amp; Y</button> or switch to <button type="button" onclick="setChartType('hbar')" class="font-bold underline hover:text-indigo-900 dark:hover:text-white">H-Bar</button> / <button type="button" onclick="setChartType('heatmap')" class="font-bold underline hover:text-indigo-900 dark:hover:text-white">Heatmap</button>.</span>
+              </div>
+            </div>
+
+            <!-- Toolbar Action Buttons -->
+            <div class="flex items-center gap-1.5">
+              <button onclick="exportChartImage('png')" title="Download PNG" class="action-btn flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300 shadow-sm">
+                <i data-lucide="download" class="w-3.5 h-3.5 text-indigo-500"></i> PNG
+              </button>
+              <button onclick="exportChartImage('svg')" title="Download SVG" class="action-btn flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300 shadow-sm">
+                <i data-lucide="file-code" class="w-3.5 h-3.5 text-purple-500"></i> SVG
+              </button>
+              <button onclick="resetChartZoom()" title="Reset Zoom" class="action-btn p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 shadow-sm">
+                <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+              </button>
+              <button onclick="toggleChartFullscreen()" title="Fullscreen" class="action-btn p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 shadow-sm">
+                <i data-lucide="maximize-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Main Interactive Canvas -->
+          <div class="flex-1 w-full min-h-[460px] relative">
+            <div id="main-chart" class="w-full h-full min-h-[460px]"></div>
+          </div>
+
+          <!-- Key Metrics KPI Strip -->
+          <div id="quick-metrics-strip" class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <!-- Dynamically populated KPI chips -->
+          </div>
+        </div>
+
+      </section>
+
+    </div>
+
+    <!-- TAB 2: DATA TABLE VIEW -->
+    <div id="view-table" class="hidden flex-1 flex flex-col overflow-hidden p-4 lg:p-6 bg-slate-50 dark:bg-slate-950">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col flex-1 overflow-hidden">
+        
+        <!-- Table Search and Export Toolbar -->
+        <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="relative w-64 md:w-80">
+              <i data-lucide="search" class="w-4 h-4 absolute left-3 top-2.5 text-slate-400"></i>
+              <input type="text" id="table-search-input" oninput="filterTableData()" placeholder="Search in all columns..." class="w-full text-xs pl-9 pr-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            </div>
+            <span id="table-filter-stats" class="text-xs text-slate-500">Showing all records</span>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button onclick="exportTableToCSV()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300">
+              <i data-lucide="download" class="w-3.5 h-3.5 text-emerald-600"></i> Export Clean CSV
+            </button>
+          </div>
+        </div>
+
+        <!-- Table Container -->
+        <div class="flex-1 overflow-auto">
+          <table id="raw-data-table" class="data-table w-full text-left text-xs text-slate-600 dark:text-slate-300 divide-y divide-slate-200 dark:divide-slate-800">
+            <thead class="bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 font-semibold uppercase tracking-wider text-[11px]">
+              <tr id="table-header-row">
+                <!-- Dynamically generated -->
+              </tr>
+            </thead>
+            <tbody id="table-body" class="divide-y divide-slate-100 dark:divide-slate-800/60 font-mono text-[11px]">
+              <!-- Dynamically populated rows -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Table Pagination Footer -->
+        <div class="p-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+          <div class="flex items-center gap-2">
+            <span>Rows per page:</span>
+            <select id="table-page-size" onchange="changeTablePageSize()" class="rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-xs">
+              <option value="25">25</option>
+              <option value="50" selected>50</option>
+              <option value="100">100</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-prev-page" onclick="prevTablePage()" class="p-1 rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40">
+              <i data-lucide="chevron-left" class="w-4 h-4"></i>
+            </button>
+            <span id="table-page-indicator">Page 1 of 1</span>
+            <button id="btn-next-page" onclick="nextTablePage()" class="p-1 rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40">
+              <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- TAB 3: MULTI-CHART DASHBOARD -->
+    <div id="view-dashboard" class="hidden flex-1 flex flex-col overflow-y-auto p-4 lg:p-6 bg-slate-50 dark:bg-slate-950">
+      
+      <!-- Dashboard Action Bar -->
+      <div class="no-print mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900 dark:text-slate-100">Executive Analytics Dashboard</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Composite board of your pinned visual representations</p>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button onclick="autoGenerateSampleDashboard()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-indigo-200 dark:border-indigo-900/60 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 text-xs font-semibold">
+            <i data-lucide="wand-2" class="w-4 h-4"></i> Auto-Generate Dashboard (4 Charts)
+          </button>
+          <button onclick="window.print()" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm">
+            <i data-lucide="printer" class="w-4 h-4"></i> Print / PDF Report
+          </button>
+          <button onclick="clearDashboard()" class="p-2 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-red-50 dark:hover:bg-red-950/30 text-slate-500 hover:text-red-600 text-xs" title="Clear all dashboard charts">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Dashboard Grid -->
+      <div id="dashboard-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+        <!-- Pinned charts rendered here -->
+      </div>
+
+      <!-- Empty State for Dashboard -->
+      <div id="dashboard-empty" class="hidden flex-1 flex flex-col items-center justify-center p-12 text-center text-slate-400">
+        <div class="w-16 h-16 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 flex items-center justify-center text-indigo-500 mb-3">
+          <i data-lucide="layout-grid" class="w-8 h-8"></i>
+        </div>
+        <h3 class="font-bold text-base text-slate-700 dark:text-slate-300">Your Dashboard is Empty</h3>
+        <p class="text-xs text-slate-500 max-w-sm mt-1 mb-4">Design your customized charts in the Studio and click "Pin Chart to Dashboard" to assemble your executive overview.</p>
+        <button onclick="autoGenerateSampleDashboard()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white font-semibold text-xs shadow-md">
+          Auto-Generate 4 Recommended Charts
+        </button>
+      </div>
+
+    </div>
+
+    <!-- TAB 4: SMART INSIGHTS -->
+    <div id="view-insights" class="hidden flex-1 flex flex-col overflow-y-auto p-4 lg:p-6 bg-slate-50 dark:bg-slate-950">
+      <div class="max-w-6xl mx-auto w-full space-y-6">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+            <i data-lucide="sparkles" class="w-5 h-5 text-amber-500"></i> Automated Data Insights &amp; Recommendations
+          </h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Heuristic profile analysis of your Excel workbook</p>
+        </div>
+
+        <!-- Key Statistical Highlights Grid -->
+        <div id="insights-stats-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <!-- Dynamically populated cards -->
+        </div>
+
+        <!-- Recommended Visualizations Grid -->
+        <div>
+          <h3 class="text-sm font-bold text-slate-800 dark:text-slate-200 mb-3">Smart Recommended Visualizations</h3>
+          <div id="insights-recommendations-grid" class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <!-- Dynamically populated recommended chart cards -->
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Drag and drop full page overlay -->
+  <div id="drop-overlay" class="fixed inset-0 bg-indigo-600/20 backdrop-blur-sm border-4 border-dashed border-indigo-600 z-50 pointer-events-none hidden flex items-center justify-center">
+    <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-2xl flex flex-col items-center">
+      <i data-lucide="file-up" class="w-12 h-12 text-indigo-600 animate-bounce mb-2"></i>
+      <h3 class="text-base font-bold text-slate-800 dark:text-slate-100">Drop Excel or CSV file(s) here</h3>
+      <p class="text-xs text-slate-500">Auto-normalizes inconsistent formats, headers, and dates</p>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="sample-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

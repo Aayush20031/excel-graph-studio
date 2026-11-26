@@ -1,0 +1,19 @@
+Date,Region,Product_Line,Sales_Rep,Units_Sold,Unit_Price,Revenue,Discount_Pct,Net_Profit,Customer_Satisfaction
+2024-01-10,North America,Laptops,Sarah Jenkins,145,1200,174000,5,52200,4.8
+2024-01-14,Europe,Smartphones,Marcus Vance,260,800,208000,10,62400,4.6
+2024-01-20,Asia Pacific,Monitors,Lin Wei,95,450,42750,8,12825,4.7
+2024-01-28,North America,Accessories,Sarah Jenkins,420,60,25200,0,10080,4.9
+2024-02-04,Latin America,Smartphones,Mateo Gomez,180,750,135000,12,37800,4.3
+2024-02-12,Europe,Laptops,Marcus Vance,110,1250,137500,5,41250,4.7
+2024-02-18,Asia Pacific,Laptops,Lin Wei,190,1180,224200,6,67260,4.8
+2024-02-25,North America,Monitors,Sarah Jenkins,160,480,76800,5,23040,4.6
+2024-03-05,Middle East,Smartphones,Tariq Al-Mansoor,130,820,106600,7,31980,4.5
+2024-03-14,Europe,Accessories,Marcus Vance,510,55,28050,0,11220,4.4
+2024-03-21,Asia Pacific,Smartphones,Lin Wei,310,790,244900,10,73470,4.7
+2024-03-29,North America,Laptops,Sarah Jenkins,210,1220,256200,5,76860,4.9
+2024-04-08,Latin America,Laptops,Mateo Gomez,85,1150,97750,8,27370,4.2
+2024-04-15,Middle East,Accessories,Tariq Al-Mansoor,340,65,22100,5,8840,4.4
+2024-04-24,Europe,Monitors,Marcus Vance,140,460,64400,5,19320,4.5
+2024-05-02,Asia Pacific,Accessories,Lin Wei,620,50,31000,0,12400,4.8
+2024-05-11,North America,Smartphones,Sarah Jenkins,290,810,234900,8,70470,4.8
+2024-05-20,Europe,Laptops,Marcus Vance,135,1240,167400,5,50220,4.7

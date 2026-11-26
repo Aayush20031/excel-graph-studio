@@ -1,0 +1,13 @@
+# Dependencies & Temporary Files
+__pycache__/
+*.pyc
+.env
+.DS_Store
+Thumbs.db
+
+# Editor configurations
+.vscode/
+.idea/
+
+# Node modules (if ever added)
+node_modules/
