@@ -740,42 +740,127 @@ function populateStudioDropdowns() {
 }
 
 function autoConfigureChartDefaults() {
-  const categoricalCols = state.columns.filter(c => state.columnTypes[c] !== 'numeric');
+  const dateCol = state.columns.find(c => /date/i.test(c));
+  const machineCol = state.columns.find(c => /m\/c|machine/i.test(c));
   const numericCols = state.columns.filter(c => state.columnTypes[c] === 'numeric');
+  const qtyCol = numericCols.find(c => /reject|rej|qty|quantity/i.test(c)) || numericCols[0];
 
-  // Choose appropriate default X column (Priority: Defect/Reason > Part > Machine > Operator > Date)
-  let defaultX = categoricalCols.length > 0 ? categoricalCols[0] : state.columns[0];
-  const preferredX = categoricalCols.find(c => /reason|defect|part|machine|operator/i.test(c));
-  if (preferredX) defaultX = preferredX;
+  if (dateCol && (machineCol || state.columns.length > 2) && qtyCol) {
+    applyPreset('daily_machine');
+  } else {
+    applyPreset('operator_ranking');
+  }
+}
 
-  state.chartConfig.xCol = defaultX;
-  document.getElementById('select-x-col').value = defaultX;
+function applyPreset(presetKey) {
+  const dateCol = state.columns.find(c => /date/i.test(c)) || state.columns[0];
+  const machineCol = state.columns.find(c => /m\/c|machine/i.test(c)) || state.columns.find(c => c !== dateCol && state.columnTypes[c] !== 'numeric') || "";
+  const operatorCol = state.columns.find(c => /operator|oprator/i.test(c)) || machineCol || state.columns[0];
+  const numericCols = state.columns.filter(c => state.columnTypes[c] === 'numeric');
+  const qtyCol = numericCols.find(c => /reject|rej|qty|quantity/i.test(c)) || numericCols[0] || state.columns[0];
+  const defectCol = state.columns.find(c => /defect|reason|remarks|part/i.test(c)) || state.columns[0];
 
-  // Choose primary numeric measure (Priority: Reject Qty > Qty > first numeric)
-  let defaultY = numericCols.length > 0 ? numericCols[0] : state.columns[0];
-  const preferredY = numericCols.find(c => /reject|rej|qty|quantity/i.test(c));
-  if (preferredY) defaultY = preferredY;
+  switch (presetKey) {
+    case 'daily_machine':
+      // Option 1: Dates along bottom, Rejected Qty on Y, Group by M/C Name, Stacked Bar
+      state.chartConfig.xCol = dateCol;
+      state.chartConfig.yCols = [qtyCol];
+      state.chartConfig.groupCol = machineCol;
+      state.chartConfig.chartType = 'stacked-bar';
+      state.chartConfig.topLimit = 0; // Show all dates
+      state.chartConfig.sortOrder = 'none'; // Chronological
+      state.chartConfig.zoom = true; // Timeline zoom slider
+      break;
 
-  state.chartConfig.yCols = [defaultY];
+    case 'operator_ranking':
+      state.chartConfig.xCol = operatorCol;
+      state.chartConfig.yCols = [qtyCol];
+      state.chartConfig.groupCol = "";
+      state.chartConfig.chartType = 'bar';
+      state.chartConfig.topLimit = 10;
+      state.chartConfig.sortOrder = 'desc';
+      state.chartConfig.zoom = false;
+      break;
 
-  // Check the corresponding checkbox
+    case 'pareto_defects':
+      state.chartConfig.xCol = defectCol;
+      state.chartConfig.yCols = [qtyCol];
+      state.chartConfig.groupCol = "";
+      state.chartConfig.chartType = 'pareto';
+      state.chartConfig.topLimit = 10;
+      state.chartConfig.sortOrder = 'desc';
+      state.chartConfig.zoom = false;
+      break;
+
+    case 'heatmap_matrix':
+      state.chartConfig.xCol = dateCol;
+      state.chartConfig.yCols = [qtyCol];
+      state.chartConfig.groupCol = machineCol || operatorCol;
+      state.chartConfig.chartType = 'heatmap';
+      state.chartConfig.topLimit = 0;
+      state.chartConfig.sortOrder = 'none';
+      state.chartConfig.zoom = false;
+      break;
+  }
+
+  syncControlsToConfig();
+  updateChart();
+}
+
+function syncControlsToConfig() {
+  const xSelect = document.getElementById('select-x-col');
+  if (xSelect) xSelect.value = state.chartConfig.xCol;
+
+  const groupSelect = document.getElementById('select-group-col');
+  if (groupSelect) groupSelect.value = state.chartConfig.groupCol || "";
+
+  const limitSelect = document.getElementById('select-top-limit');
+  if (limitSelect) limitSelect.value = String(state.chartConfig.topLimit);
+
+  const zoomCheck = document.getElementById('check-zoom');
+  if (zoomCheck) zoomCheck.checked = state.chartConfig.zoom;
+
+  // Sync Y-axis checkboxes
   const checkboxes = document.querySelectorAll('.y-metric-cb');
   checkboxes.forEach(cb => {
     cb.checked = state.chartConfig.yCols.includes(cb.value);
   });
 
-  // Group By: Default to None (Single Series) to prevent cluttered/fragmented series!
-  state.chartConfig.groupCol = "";
-  document.getElementById('select-group-col').value = "";
+  // Sync chart type button active state
+  document.querySelectorAll('.chart-type-btn').forEach(btn => btn.classList.remove('active'));
+  const activeBtn = document.querySelector(`.chart-type-btn[onclick="setChartType('${state.chartConfig.chartType}')"]`);
+  if (activeBtn) activeBtn.classList.add('active');
 
-  // Set chart type: Pareto if defect/rejection detected, else Bar or H-Bar
-  if (/reason|defect/i.test(defaultX) || /reject|rej/i.test(defaultY)) {
-    setChartType('pareto');
-  } else {
-    setChartType('bar');
-  }
+  const labels = {
+    'pareto': 'Pareto Chart (80/20 Rule)',
+    'bar': 'Vertical Bar',
+    'hbar': 'Horizontal Bar',
+    'stacked-bar': 'Stacked Bar',
+    'line': 'Line Chart',
+    'area': 'Area Chart',
+    'donut': 'Donut Chart',
+    'rose': 'Nightingale Rose',
+    'scatter': 'Scatter Plot',
+    'radar': 'Radar / Spider',
+    'funnel': 'Funnel Chart',
+    'gauge': 'KPI Gauge Meter',
+    'heatmap': 'Heatmap Matrix'
+  };
+  const badge = document.getElementById('active-chart-badge');
+  if (badge) badge.textContent = labels[state.chartConfig.chartType] || state.chartConfig.chartType;
 
-  // Title
+  // Sync sort buttons
+  ['desc', 'asc', 'none'].forEach(o => {
+    const btn = document.getElementById(`sort-${o}`);
+    if (btn) {
+      if (o === state.chartConfig.sortOrder) {
+        btn.className = "px-2.5 py-1 bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 font-semibold border-r border-slate-200 dark:border-slate-700";
+      } else {
+        btn.className = "px-2.5 py-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 border-r border-slate-200 dark:border-slate-700";
+      }
+    }
+  });
+
   updateChartTitleDefault();
 }
 
@@ -991,6 +1076,14 @@ function computeAggregatedData(config = state.chartConfig) {
     categories.sort((a, b) => categoryTotals[b] - categoryTotals[a]);
   } else if (sortOrder === 'asc') {
     categories.sort((a, b) => categoryTotals[a] - categoryTotals[b]);
+  } else if (/date/i.test(xCol) || state.columnTypes[xCol] === 'date') {
+    // Chronological date sort (YYYY-MM-DD or parseable dates)
+    categories.sort((a, b) => {
+      const tA = Date.parse(a);
+      const tB = Date.parse(b);
+      if (!isNaN(tA) && !isNaN(tB)) return tA - tB;
+      return String(a).localeCompare(String(b));
+    });
   }
 
   if (topLimit > 0 && categories.length > topLimit) {
