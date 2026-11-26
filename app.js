@@ -748,19 +748,14 @@ function populateStudioDropdowns() {
 
 function populateDateFilterDropdown() {
   const dateCol = state.columns.find(c => /date/i.test(c));
-  const filterSection = document.getElementById('date-filter-section');
-  const select = document.getElementById('select-date-filter');
+  const topContainer = document.getElementById('chart-top-date-container');
   const topSelect = document.getElementById('chart-top-date-filter');
 
   if (!dateCol) {
-    if (filterSection) filterSection.classList.add('hidden');
-    const topContainer = document.getElementById('chart-top-date-container');
     if (topContainer) topContainer.classList.add('hidden');
     return;
   }
 
-  if (filterSection) filterSection.classList.remove('hidden');
-  const topContainer = document.getElementById('chart-top-date-container');
   if (topContainer) topContainer.classList.remove('hidden');
 
   // Extract unique dates and stats
@@ -790,24 +785,17 @@ function populateDateFilterDropdown() {
 
   state.availableDates = sortedDates;
 
-  // Build options HTML
-  let optionsHtml = `<option value="">All Days / Entire Month (${state.rawRecords.length} records)</option>`;
+  // Build options HTML for top dropdown
+  let optionsHtml = `<option value="">All Days (${sortedDates.length} days, ${state.rawRecords.length} records)</option>`;
   sortedDates.forEach(d => {
     const info = dateMap[d];
     const qtyText = info.sumQty > 0 ? `, ${info.sumQty} pcs` : '';
     optionsHtml += `<option value="${d}">${d} (${info.count} logs${qtyText})</option>`;
   });
 
-  if (select) select.innerHTML = optionsHtml;
-  if (topSelect) topSelect.innerHTML = `<option value="">All Days</option>` + sortedDates.map(d => `<option value="${d}">${d}</option>`).join('');
+  if (topSelect) topSelect.innerHTML = optionsHtml;
 
   syncDateFilterUI();
-}
-
-function onDateFilterChange() {
-  const select = document.getElementById('select-date-filter');
-  const selectedDate = select ? select.value : '';
-  setDateFilter(selectedDate);
 }
 
 function setDateFilter(dateStr) {
@@ -828,7 +816,7 @@ function setDateFilter(dateStr) {
     // Resetting to All Days: restore Option 1 timeline view
     if (dateCol && machineCol && state.chartConfig.xCol === machineCol) {
       state.chartConfig.xCol = dateCol;
-      state.chartConfig.groupCol = machineCol;
+      state.chartConfig.groupCol = "";
       state.chartConfig.chartType = 'stacked-bar';
       state.chartConfig.zoom = true;
     }
@@ -840,50 +828,13 @@ function setDateFilter(dateStr) {
   updateChart();
 }
 
-function stepDateFilter(direction) {
-  if (!state.availableDates || state.availableDates.length === 0) return;
-  const currentIdx = state.availableDates.indexOf(state.filters.selectedDate);
-
-  let nextIdx = 0;
-  if (currentIdx === -1) {
-    nextIdx = direction > 0 ? 0 : state.availableDates.length - 1;
-  } else {
-    nextIdx = currentIdx + direction;
-    if (nextIdx < 0) nextIdx = state.availableDates.length - 1;
-    if (nextIdx >= state.availableDates.length) nextIdx = 0;
-  }
-
-  setDateFilter(state.availableDates[nextIdx]);
-}
-
 function clearDateFilter() {
   setDateFilter('');
 }
 
 function syncDateFilterUI() {
-  const select = document.getElementById('select-date-filter');
   const topSelect = document.getElementById('chart-top-date-filter');
-  const clearBtn = document.getElementById('btn-clear-date-filter');
-  const statusElem = document.getElementById('date-filter-status');
-
-  const curDate = state.filters.selectedDate;
-  if (select) select.value = curDate;
-  if (topSelect) topSelect.value = curDate;
-
-  if (clearBtn) {
-    if (curDate) clearBtn.classList.remove('hidden');
-    else clearBtn.classList.add('hidden');
-  }
-
-  if (statusElem) {
-    if (curDate) {
-      const dateCol = state.columns.find(c => /date/i.test(c));
-      const count = state.rawRecords.filter(r => String(r[dateCol]).trim() === curDate).length;
-      statusElem.innerHTML = `<span class="text-indigo-600 dark:text-indigo-400 font-bold">Filtered: ${curDate}</span> <span class="font-semibold text-slate-700 dark:text-slate-300">${count} records</span>`;
-    } else {
-      statusElem.innerHTML = `<span>Showing all days</span> <span class="font-semibold text-slate-700 dark:text-slate-300">${state.rawRecords.length} records</span>`;
-    }
-  }
+  if (topSelect) topSelect.value = state.filters.selectedDate;
 }
 
 function autoConfigureChartDefaults() {
