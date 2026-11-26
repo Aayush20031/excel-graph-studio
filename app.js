@@ -44,6 +44,12 @@ const state = {
   // Multi-Chart Dashboard Storage
   dashboardCharts: [],
 
+  // Filter State
+  filters: {
+    selectedDate: ''
+  },
+  availableDates: [],
+
   // Data Table Pagination & Filtering State
   table: {
     search: '',
@@ -686,6 +692,7 @@ function processDataset(records) {
 
   // Populate Dropdowns in Studio
   populateStudioDropdowns();
+  populateDateFilterDropdown();
 
   // Reset or initialize default chart options
   autoConfigureChartDefaults();
@@ -737,6 +744,146 @@ function populateStudioDropdowns() {
     `;
     yContainer.appendChild(label);
   });
+}
+
+function populateDateFilterDropdown() {
+  const dateCol = state.columns.find(c => /date/i.test(c));
+  const filterSection = document.getElementById('date-filter-section');
+  const select = document.getElementById('select-date-filter');
+  const topSelect = document.getElementById('chart-top-date-filter');
+
+  if (!dateCol) {
+    if (filterSection) filterSection.classList.add('hidden');
+    const topContainer = document.getElementById('chart-top-date-container');
+    if (topContainer) topContainer.classList.add('hidden');
+    return;
+  }
+
+  if (filterSection) filterSection.classList.remove('hidden');
+  const topContainer = document.getElementById('chart-top-date-container');
+  if (topContainer) topContainer.classList.remove('hidden');
+
+  // Extract unique dates and stats
+  const dateMap = {};
+  state.rawRecords.forEach(r => {
+    const d = r[dateCol];
+    if (d && String(d).trim() !== "") {
+      const dStr = String(d).trim();
+      if (!dateMap[dStr]) {
+        dateMap[dStr] = { count: 0, sumQty: 0 };
+      }
+      dateMap[dStr].count++;
+      const numCol = state.columns.find(c => /reject|rej|qty|quantity/i.test(c) && state.columnTypes[c] === 'numeric');
+      if (numCol && r[numCol] !== undefined) {
+        const val = parseFloat(r[numCol]);
+        if (!isNaN(val)) dateMap[dStr].sumQty += val;
+      }
+    }
+  });
+
+  const sortedDates = Object.keys(dateMap).sort((a, b) => {
+    const tA = Date.parse(a);
+    const tB = Date.parse(b);
+    if (!isNaN(tA) && !isNaN(tB)) return tA - tB;
+    return a.localeCompare(b);
+  });
+
+  state.availableDates = sortedDates;
+
+  // Build options HTML
+  let optionsHtml = `<option value="">All Days / Entire Month (${state.rawRecords.length} records)</option>`;
+  sortedDates.forEach(d => {
+    const info = dateMap[d];
+    const qtyText = info.sumQty > 0 ? `, ${info.sumQty} pcs` : '';
+    optionsHtml += `<option value="${d}">${d} (${info.count} logs${qtyText})</option>`;
+  });
+
+  if (select) select.innerHTML = optionsHtml;
+  if (topSelect) topSelect.innerHTML = `<option value="">All Days</option>` + sortedDates.map(d => `<option value="${d}">${d}</option>`).join('');
+
+  syncDateFilterUI();
+}
+
+function onDateFilterChange() {
+  const select = document.getElementById('select-date-filter');
+  const selectedDate = select ? select.value : '';
+  setDateFilter(selectedDate);
+}
+
+function setDateFilter(dateStr) {
+  state.filters.selectedDate = dateStr;
+
+  const machineCol = state.columns.find(c => /m\/c|machine/i.test(c)) || state.columns.find(c => state.columnTypes[c] !== 'numeric');
+  const dateCol = state.columns.find(c => /date/i.test(c));
+
+  if (dateStr) {
+    // If a specific day is selected and X was Date, switch X to Machine so the user sees the breakdown for that day!
+    if (state.chartConfig.xCol === dateCol && machineCol) {
+      state.chartConfig.xCol = machineCol;
+      state.chartConfig.groupCol = "";
+      state.chartConfig.chartType = 'bar';
+      state.chartConfig.zoom = false;
+    }
+  } else {
+    // Resetting to All Days: restore Option 1 timeline view
+    if (dateCol && machineCol && state.chartConfig.xCol === machineCol) {
+      state.chartConfig.xCol = dateCol;
+      state.chartConfig.groupCol = machineCol;
+      state.chartConfig.chartType = 'stacked-bar';
+      state.chartConfig.zoom = true;
+    }
+  }
+
+  syncControlsToConfig();
+  syncDateFilterUI();
+  updateChartTitleDefault();
+  updateChart();
+}
+
+function stepDateFilter(direction) {
+  if (!state.availableDates || state.availableDates.length === 0) return;
+  const currentIdx = state.availableDates.indexOf(state.filters.selectedDate);
+
+  let nextIdx = 0;
+  if (currentIdx === -1) {
+    nextIdx = direction > 0 ? 0 : state.availableDates.length - 1;
+  } else {
+    nextIdx = currentIdx + direction;
+    if (nextIdx < 0) nextIdx = state.availableDates.length - 1;
+    if (nextIdx >= state.availableDates.length) nextIdx = 0;
+  }
+
+  setDateFilter(state.availableDates[nextIdx]);
+}
+
+function clearDateFilter() {
+  setDateFilter('');
+}
+
+function syncDateFilterUI() {
+  const select = document.getElementById('select-date-filter');
+  const topSelect = document.getElementById('chart-top-date-filter');
+  const clearBtn = document.getElementById('btn-clear-date-filter');
+  const statusElem = document.getElementById('date-filter-status');
+
+  const curDate = state.filters.selectedDate;
+  if (select) select.value = curDate;
+  if (topSelect) topSelect.value = curDate;
+
+  if (clearBtn) {
+    if (curDate) clearBtn.classList.remove('hidden');
+    else clearBtn.classList.add('hidden');
+  }
+
+  if (statusElem) {
+    if (curDate) {
+      const dateCol = state.columns.find(c => /date/i.test(c));
+      const count = state.rawRecords.filter(r => String(r[dateCol]).trim() === curDate).length;
+      statusElem.innerHTML = `<span class="text-indigo-600 dark:text-indigo-400 font-bold">Filtered: ${curDate}</span> <span class="font-semibold text-slate-700 dark:text-slate-300">${count} records</span>`;
+    } else {
+      statusElem.innerHTML = `<span>Showing all days</span> <span class="font-semibold text-slate-700 dark:text-slate-300">${state.rawRecords.length} records</span>`;
+    }
+  }
 }
 
 function autoConfigureChartDefaults() {
@@ -923,7 +1070,10 @@ function swapXYAxes() {
 function updateChartTitleDefault() {
   const titleInput = document.getElementById('input-chart-title');
   const yName = state.chartConfig.yCols.length > 0 ? state.chartConfig.yCols.join(' & ') : 'No Metric';
-  const newDefault = `${yName} by ${state.chartConfig.xCol}`;
+  let newDefault = `${yName} by ${state.chartConfig.xCol}`;
+  if (state.filters.selectedDate) {
+    newDefault += ` (${state.filters.selectedDate})`;
+  }
   titleInput.value = newDefault;
   state.chartConfig.title = newDefault;
 }
@@ -989,7 +1139,15 @@ function readStudioFormInputs() {
 // ----------------------------------------------------
 function computeAggregatedData(config = state.chartConfig) {
   const { xCol, yCols, groupCol, aggregation, topLimit, sortOrder } = config;
-  const records = state.rawRecords;
+  let records = state.rawRecords;
+
+  // Apply Date Filter if set
+  if (state.filters.selectedDate) {
+    const dateCol = state.columns.find(c => /date/i.test(c));
+    if (dateCol) {
+      records = records.filter(r => String(r[dateCol]).trim() === state.filters.selectedDate);
+    }
+  }
 
   if (!records || records.length === 0 || !xCol || !yCols || yCols.length === 0) {
     return { categories: [], seriesList: [], summary: {} };

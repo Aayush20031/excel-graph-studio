@@ -294,6 +294,38 @@
 
         <hr class="border-slate-200 dark:border-slate-800">
 
+        <!-- SECTION 1.5: Date & Day Filter -->
+        <div id="date-filter-section" class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+              <i data-lucide="calendar" class="w-3.5 h-3.5 text-indigo-500"></i> Date / Day Filter
+            </label>
+            <button type="button" onclick="clearDateFilter()" id="btn-clear-date-filter" class="hidden text-[10px] text-indigo-600 dark:text-indigo-400 font-semibold hover:underline">
+              Reset (All Days)
+            </button>
+          </div>
+
+          <!-- Date Dropdown and Stepper Buttons -->
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="stepDateFilter(-1)" title="Previous Day" class="p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700">
+              <i data-lucide="chevron-left" class="w-3.5 h-3.5"></i>
+            </button>
+
+            <select id="select-date-filter" onchange="onDateFilterChange()" class="flex-1 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-2 text-slate-800 dark:text-slate-100 shadow-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none truncate">
+              <option value="">All Days / Entire Month</option>
+            </select>
+
+            <button type="button" onclick="stepDateFilter(1)" title="Next Day" class="p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700">
+              <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+
+          <div id="date-filter-status" class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between">
+            <span>Showing all days</span>
+            <span id="date-filter-count" class="font-semibold text-slate-700 dark:text-slate-300">52 records</span>
+          </div>
+        </div>
+
         <!-- SECTION 2: Dimensions & Metrics Mapping -->
         <div class="space-y-3.5">
           <div class="flex items-center justify-between">
@@ -453,7 +485,23 @@
             </div>
 
             <!-- Toolbar Action Buttons -->
-            <div class="flex items-center gap-1.5">
+            <div class="flex items-center gap-2">
+              <!-- Top Date Filter Quick Selector -->
+              <div id="chart-top-date-container" class="flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                <span class="text-[11px] text-slate-500 dark:text-slate-400 font-semibold flex items-center gap-1">
+                  <i data-lucide="calendar" class="w-3.5 h-3.5 text-indigo-500"></i> Day:
+                </span>
+                <button type="button" onclick="stepDateFilter(-1)" title="Previous Day" class="p-0.5 hover:bg-slate-200 dark:hover:bg-slate-700 rounded text-slate-600 dark:text-slate-300">
+                  <i data-lucide="chevron-left" class="w-3.5 h-3.5"></i>
+                </button>
+                <select id="chart-top-date-filter" onchange="setDateFilter(this.value)" class="text-xs font-semibold rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2 py-0.5 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500 max-w-[140px] truncate">
+                  <option value="">All Days</option>
+                </select>
+                <button type="button" onclick="stepDateFilter(1)" title="Next Day" class="p-0.5 hover:bg-slate-200 dark:hover:bg-slate-700 rounded text-slate-600 dark:text-slate-300">
+                  <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+
               <button onclick="exportChartImage('png')" title="Download PNG" class="action-btn flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300 shadow-sm">
                 <i data-lucide="download" class="w-3.5 h-3.5 text-indigo-500"></i> PNG
               </button>
